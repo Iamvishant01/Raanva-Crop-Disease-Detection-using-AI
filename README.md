@@ -101,6 +101,8 @@ Artifacts saved in `backend/model/`:
 
 ## Installation & Setup (Windows PowerShell)
 
+make sure you download dataset and setup inside folder names " dataset " and create .venv virtual env
+
 1. **Create and activate virtual environment**
    ```powershell
    python -m venv .venv

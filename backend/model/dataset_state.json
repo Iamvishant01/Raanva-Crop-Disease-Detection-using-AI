@@ -1,0 +1,9 @@
+{
+  "fingerprint": "39b16efa70e5ecc9d8bca4f6736726b33bfb55828822604213f8b35f58721966",
+  "total_images": 22930,
+  "num_classes": 10,
+  "crops": [
+    "Tomato"
+  ],
+  "skipped_duplicates_count": 1
+}

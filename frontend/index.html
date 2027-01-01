@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAANVA — AI Crop Disease & Weather Risk Advisor</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🌱</div>
+        <div>
+          <div class="brand-name">RAANVA</div>
+          <div class="brand-sub" data-i18n="brandSubtitle">Smart Crop Disease & Weather Risk Advisor</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="modelStatusPill" class="pill-status">ML...</span>
+        <span id="geminiStatusPill" class="pill-status">AI...</span>
+        <button id="openModelModalBtn" class="btn-ghost-light" type="button" data-i18n="viewModelBtn">Model Metrics</button>
+        <div class="lang-toggle" role="group" aria-label="Language switch">
+          <button id="langEnBtn" class="lang-btn active" type="button">English</button>
+          <button id="langMrBtn" class="lang-btn" type="button">मराठी</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1 data-i18n="heroTitle">Check Your Tomato Crop Health</h1>
+      <p data-i18n="heroDesc">
+        Upload or capture a leaf photo and share your location. RAANVA combines a trained MobileNetV2 disease classifier with local weather, rainfall, estimated soil moisture, and AI guidance.
+      </p>
+    </section>
+
+    <section class="input-grid">
+      <!-- Image Upload & Camera Capture -->
+      <div class="card">
+        <h2 data-i18n="step1Title">1. Leaf Image</h2>
+        <div id="uploadZone" class="upload-zone">
+          <div id="uploadPlaceholder">
+            <div style="font-size: 2.3rem">🍃</div>
+            <div style="font-weight: 600" data-i18n="uploadHint">Tap to upload a clear photo of one leaf</div>
+          </div>
+          <img id="previewImg" class="preview-img hidden" alt="Selected plant leaf preview" />
+          <div class="btn-row">
+            <button id="uploadBtn" class="btn btn-primary" type="button" data-i18n="chooseFile">Upload Photo</button>
+            <button id="cameraBtn" class="btn btn-secondary" type="button" data-i18n="takePhoto">Open Camera</button>
+          </div>
+          <input id="fileInput" type="file" accept="image/*" class="hidden" />
+          <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+        </div>
+        <div class="hint" data-i18n="photoTip">Tip: Use daylight, hold steady, and fill the frame with the affected leaf.</div>
+      </div>
+
+      <!-- Crop, Location & Optional Soil -->
+      <div class="card">
+        <h2 data-i18n="step2Title">2. Crop Selection</h2>
+        <div class="field">
+          <select id="cropSelect">
+            <option value="Tomato" data-i18n="cropTomato">Tomato (Trained Model Active)</option>
+          </select>
+          <div class="hint" data-i18n="cropNote">Current trained model is specifically trained on 10 Tomato leaf classes (9 diseases + Healthy).</div>
+        </div>
+
+        <h2 style="margin-top: 14px" data-i18n="step3Title">3. Farm Location</h2>
+        <button id="gpsBtn" class="btn btn-secondary" style="width: 100%" type="button" data-i18n="useGps">
+          Use Current Location (GPS)
+        </button>
+        <div class="divider-text" data-i18n="orManual">or enter village / city / district</div>
+        <div class="inline-input field">
+          <input id="manualLocationInput" type="text" placeholder="e.g., Nashik, Pune, Satara" />
+          <button id="lookupLocationBtn" class="btn btn-secondary" type="button" data-i18n="lookupBtn">Find</button>
+        </div>
+        <div id="locationStatus" class="location-status hidden"></div>
+
+        <details class="soil-details">
+          <summary><span data-i18n="step4Title">4. Optional Soil Details</span> <span class="hint" data-i18n="soilOptionalHint">(Improves estimate note)</span></summary>
+          <div class="soil-grid">
+            <div class="field">
+              <label for="soilTypeSelect" data-i18n="soilTypeLabel">Soil Type</label>
+              <select id="soilTypeSelect">
+                <option value="" data-i18n="soilTypeNone">Not specified</option>
+                <option value="Black / Clay" data-i18n="soilTypeBlack">Black / Clay soil</option>
+                <option value="Loamy" data-i18n="soilTypeLoam">Loamy / Medium soil</option>
+                <option value="Red" data-i18n="soilTypeRed">Red soil</option>
+                <option value="Sandy" data-i18n="soilTypeSandy">Sandy / Light soil</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="soilObsSelect" data-i18n="soilObsLabel">Observed Soil Moisture</label>
+              <select id="soilObsSelect">
+                <option value="" data-i18n="soilObsNone">Not specified</option>
+                <option value="Dry" data-i18n="soilObsDry">Looks dry</option>
+                <option value="Moderately moist" data-i18n="soilObsMoist">Looks moderately moist</option>
+                <option value="Wet" data-i18n="soilObsWet">Looks wet / muddy</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="irrigationInput" data-i18n="irrigationLabel">Last Irrigation / Notes</label>
+            <input id="irrigationInput" type="text" placeholder="e.g., Drip irrigated yesterday morning" />
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <button id="analyzeBtn" class="btn btn-analyze" type="button" data-i18n="analyzeBtn">
+      Analyze Leaf & Weather Risk
+    </button>
+    <div id="errorBox" class="alert-box alert-error hidden" role="alert"></div>
+
+    <!-- Results Section -->
+    <section id="resultsSection" class="results-section hidden">
+      <h2 class="results-title" data-i18n="resultsHeading">Analysis Results</h2>
+
+      <div class="results-grid">
+        <!-- 1. Confirmed ML Disease Detection -->
+        <div class="card">
+          <h2 data-i18n="detectionTitle">Confirmed Image-Based Detection</h2>
+          <div class="hint" data-i18n="detectionSub">Classified by trained TensorFlow MobileNetV2 model</div>
+          <div style="margin-top: 10px">
+            <span id="diseaseBadge" class="badge badge-disease"></span>
+          </div>
+          <div id="diseaseNameText" class="disease-name-big"></div>
+          <div style="display:flex; justify-content:space-between; font-size:0.86rem; font-weight:600">
+            <span data-i18n="confidenceLabel">ML Confidence</span>
+            <span id="confidencePctText">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="confidenceBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div id="confidenceNoteText" class="hint"></div>
+
+          <div style="margin-top: 12px">
+            <div style="font-size: 0.84rem; font-weight: 700" data-i18n="alternativesTitle">
+              Other Possible Matches (Alternative Predictions)
+            </div>
+            <div id="alternativesList" class="alt-list"></div>
+          </div>
+        </div>
+
+        <!-- 2. Estimated Soil Condition -->
+        <div class="card">
+          <h2 data-i18n="soilTitle">Estimated Soil Condition</h2>
+          <div class="alert-box alert-warn" style="margin-top: 0; margin-bottom: 10px">
+            <strong data-i18n="estimateWarningTitle">Weather-Based Estimate — Not a Sensor Reading</strong>
+            <div id="soilDisclaimerText" style="margin-top: 4px"></div>
+          </div>
+          <div>
+            <span id="soilBadge" class="badge badge-soil-moist"></span>
+          </div>
+          <div id="soilGuidanceText" style="margin-top: 8px; font-size: 0.9rem; font-weight: 600"></div>
+          <div id="soilUpcomingText" class="hint" style="margin-top: 4px"></div>
+          <ul id="soilDriversList" class="list-clean"></ul>
+        </div>
+
+        <!-- 3. Weather & Rainfall -->
+        <div class="card full-span">
+          <h2 data-i18n="weatherTitle">Local Weather & Rainfall</h2>
+          <div id="weatherErrorBox" class="alert-box alert-warn hidden"></div>
+          <div id="weatherContent">
+            <div id="weatherLocationLine" class="hint" style="font-weight: 600; margin-bottom: 8px"></div>
+            <div class="metrics-row cols-4">
+              <div class="metric-box"><div class="metric-label" data-i18n="tempLabel">Temperature</div><div id="wTemp" class="metric-val">--</div></div>
+              <div class="metric-box"><div class="metric-label" data-i18n="humidityLabel">Humidity</div><div id="wHumidity" class="metric-val">--</div></div>
+              <div class="metric-box"><div class="metric-label" data-i18n="windLabel">Wind Speed</div><div id="wWind" class="metric-val">--</div></div>
+              <div class="metric-box"><div class="metric-label" data-i18n="curRainLabel">Current Rain</div><div id="wCurRain" class="metric-val">--</div></div>
+              <div class="metric-box"><div class="metric-label" data-i18n="rain24Label">Past 24h Rain</div><div id="wRain24" class="metric-val">--</div></div>
+              <div class="metric-box"><div class="metric-label" data-i18n="rain7dLabel">Past 7 Days Rain</div><div id="wRain7d" class="metric-val">--</div></div>
+              <div class="metric-box"><div class="metric-label" data-i18n="rainNext24Label">Next 24h Forecast</div><div id="wRainNext24" class="metric-val">--</div></div>
+              <div class="metric-box"><div class="metric-label" data-i18n="prob24Label">Max Rain Chance</div><div id="wProb24" class="metric-val">--</div></div>
+            </div>
+            <div class="metrics-row" style="margin-top: 10px">
+              <div class="metric-box"><div class="metric-label" data-i18n="lastRainLabel">Time Since Last Rain</div><div id="wLastRain" class="metric-val">--</div></div>
+              <div class="metric-box"><div class="metric-label" data-i18n="nextRainLabel">Time Until Next Rain</div><div id="wNextRain" class="metric-val">--</div></div>
+            </div>
+            <div class="chart-wrap">
+              <div class="hint" style="font-weight: 600; margin-bottom: 6px" data-i18n="hourlyChartTitle">
+                Next 24 Hours Forecast Rainfall (mm)
+              </div>
+              <div id="hourlyRainChart"></div>
+            </div>
+            <div style="margin-top: 12px">
+              <div class="hint" style="font-weight: 600" data-i18n="dailyForecastTitle">Upcoming 5-Day Forecast</div>
+              <div id="dailyForecastStrip" class="daily-strip"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Environmental Disease Risk Analysis -->
+        <div class="card full-span">
+          <h2 data-i18n="riskTitle">Environmental Disease Risk Analysis</h2>
+          <div class="hint" data-i18n="riskSub">Separate from image detection — qualitative rules based on weather & soil (no fabricated risk %)</div>
+          <div style="margin-top: 10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap">
+            <strong style="font-size:0.9rem" data-i18n="overallPressure">Overall Environmental Pressure</strong>:
+            <span id="overallRiskBadge" class="badge badge-moderate"></span>
+          </div>
+
+          <div class="results-grid" style="margin-top: 12px">
+            <div>
+              <strong style="font-size: 0.9rem" data-i18n="increasingTitle">Conditions Increasing Risk</strong>
+              <ul id="increasingList" class="list-clean"></ul>
+            </div>
+            <div>
+              <strong style="font-size: 0.9rem" data-i18n="decreasingTitle">Conditions Decreasing Risk</strong>
+              <ul id="decreasingList" class="list-clean"></ul>
+            </div>
+          </div>
+
+          <div style="margin-top: 14px">
+            <strong style="font-size: 0.9rem" data-i18n="futureRisksTitle">Potential Future Disease Risks</strong>
+            <div id="futureRisksContainer"></div>
+          </div>
+        </div>
+
+        <!-- 5. AI Agricultural Report -->
+        <div class="card full-span">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px">
+            <h2 style="margin:0" data-i18n="reportTitle">Agricultural Advisory Report</h2>
+            <span id="reportSourceBadge" class="badge badge-healthy"></span>
+          </div>
+          <div id="reportNoticeBox" class="alert-box alert-info hidden"></div>
+
+          <!-- Simple AI Paragraph Summary BEFORE Detailed Report -->
+          <div id="aiSummaryCard" class="summary-paragraph-card">
+            <h3 data-i18n="simpleSummaryTitle">Simple AI Overview (What, Why & Solution)</h3>
+            <div class="hint" data-i18n="simpleSummarySub">
+              Easy-to-read paragraph explaining the detected condition, its causes, and recommended solutions.
+            </div>
+            <p id="aiSummaryParagraph" class="summary-body">—</p>
+          </div>
+
+          <div id="reportGrid" class="report-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer" data-i18n="disclaimerFooter">
+      RAANVA provides AI-assisted agricultural guidance. Always confirm chemical treatments and dosages with your local agricultural officer or KVK.
+    </footer>
+  </main>
+
+  <!-- Model Evaluation Modal -->
+  <div id="modelModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 style="margin:0; color: var(--primary-dark)" data-i18n="modalTitle">Trained ML Model Evaluation (Held-Out Test Split)</h2>
+        <button id="closeModelModalBtn" class="btn btn-secondary" type="button" data-i18n="closeBtn">Close</button>
+      </div>
+      <div id="modelModalBody">Loading...</div>
+    </div>
+  </div>
+
+  <script src="/static/i18n.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
